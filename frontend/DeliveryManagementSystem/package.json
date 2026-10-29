@@ -1,0 +1,12 @@
+{
+  "name": "delivery-management-system",
+  "version": "1.0.0",
+  "description": "Your Order We Deliver - Delivery Management System (SWE30003 Assignment 3)",
+  "private": true,
+  "scripts": {
+    "check": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3"
+  }
+}

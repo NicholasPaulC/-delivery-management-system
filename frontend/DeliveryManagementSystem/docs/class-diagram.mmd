@@ -1,0 +1,168 @@
+classDiagram
+  direction TB
+
+  class DeliveryManagementSystem {
+    <<Facade, Singleton>>
+    -instance$ DeliveryManagementSystem
+    +getInstance()$ DeliveryManagementSystem
+    +resetDemo()$
+    +createRequest(values) DeliveryRequest
+    +updateRequest(id, values)
+    +removeRequest(id)
+    +prepareQuote(id, values) Quote
+    +recordQuoteDecision(id, accepted)
+    +assignStaff(id, staffId) DeliveryStaff
+    +confirmPickup(id)
+    +recordPayment(id, method) Payment
+    +confirmDelivery(id)
+    +reportFailedDelivery(id, reason)
+    +addStaff(values) DeliveryStaff
+    +setStaffAvailability(staffId, available)
+    +removeStaff(staffId)
+    +deliveryStatistics(period, staffId) Object
+  }
+
+  class DataStore {
+    <<Repository>>
+    +customers Customer[]
+    +staff DeliveryStaff[]
+    +requests DeliveryRequest[]
+    +load()$ DataStore
+    +clear()$
+    +save()
+    +findCustomer(id) Customer
+    +findOrAddCustomer(name, phone, email) Customer
+    +findStaff(id) DeliveryStaff
+    +addStaff(staff)
+    +findRequest(id) DeliveryRequest
+    +addRequest(request)
+    +removeRequest(id)
+  }
+
+  class Validator {
+    <<utility>>
+    +name(value, label)$ string
+    +phone(value)$ string
+    +optionalEmail(value)$ string
+    +addresses(pickup, delivery)$ Object
+    +parcel(description, count)$ Object
+    +amount(value)$ number
+    +quoteDates(pickup, delivery)$ Object
+    +reason(value)$ string
+  }
+
+  class ValidationError {
+    +message string
+  }
+
+  class DeliveryScheduler {
+    +isBusy(staff) boolean
+    +availableStaff() DeliveryStaff[]
+    +assign(request, staffId) DeliveryStaff
+  }
+
+  class DeliveryStatistics {
+    +periodStart(period)$ string
+    +summary(period, staffId) Object
+    +totals(requests)$ Object
+  }
+
+  class OfficeStaff {
+    +name string
+    +logRequest(customer, details) DeliveryRequest
+    +prepareQuote(request, amount, pickup, delivery) Quote
+  }
+
+  class Customer {
+    +id string
+    +name string
+    +phone string
+    +email string
+    +acceptQuote(request)
+    +declineQuote(request)
+  }
+
+  class DeliveryStaff {
+    +id string
+    +name string
+    +phone string
+    +active boolean
+    +confirmPickup(request)
+    +collectPayment(request, method) Payment
+    +confirmDelivery(request)
+    +reportFailedDelivery(request, reason)
+  }
+
+  class StaffAvailability {
+    +available boolean
+    +updatedAt string
+    +canTakeDelivery() boolean
+    +setAvailable(value)
+  }
+
+  class DeliveryRequest {
+    +id string
+    +status string
+    +pickupAddress string
+    +deliveryAddress string
+    +notes string
+    +createdAt, pickedUpAt, deliveredAt, failedAt string
+    +failureReason string
+    +updateDetails(details)
+    +attachQuote(quote)
+    +recordQuoteDecision(accepted)
+    +assignStaff(staff)
+    +markPickedUp()
+    +attachPayment(payment)
+    +markDelivered()
+    +markFailed(reason)
+    +isClosed() boolean
+  }
+
+  class Quote {
+    +id string
+    +amount number
+    +pickupEstimate string
+    +deliveryEstimate string
+    +preparedBy string
+    +decision string
+    +accept()
+    +decline()
+    +allowsScheduling() boolean
+  }
+
+  class Parcel {
+    <<data holder>>
+    +description string
+    +count number
+  }
+
+  class Payment {
+    <<data holder>>
+    +id string
+    +amount number
+    +method string
+    +receivedBy string
+    +receivedAt string
+  }
+
+  DeliveryManagementSystem *-- "1" DataStore
+  DeliveryManagementSystem *-- "1" OfficeStaff
+  DeliveryManagementSystem *-- "1" DeliveryScheduler
+  DeliveryManagementSystem *-- "1" DeliveryStatistics
+  DeliveryManagementSystem ..> Validator : validates input
+  DataStore o-- "*" Customer
+  DataStore o-- "*" DeliveryStaff
+  DataStore o-- "*" DeliveryRequest
+  DeliveryScheduler --> DataStore
+  DeliveryStatistics --> DataStore
+  DeliveryRequest "*" --> "1" Customer : customerId
+  DeliveryRequest "*" --> "0..1" DeliveryStaff : staffId
+  DeliveryRequest *-- "1" Parcel
+  DeliveryRequest *-- "0..1" Quote
+  DeliveryRequest *-- "0..1" Payment
+  DeliveryStaff *-- "1" StaffAvailability
+  OfficeStaff ..> DeliveryRequest : creates
+  OfficeStaff ..> Quote : creates
+  DeliveryStaff ..> Payment : creates
+  Validator ..> ValidationError : throws

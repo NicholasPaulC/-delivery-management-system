@@ -1,17 +1,59 @@
 'use strict';
+
+/**
+ * @fileoverview DeliveryScheduler decides which delivery staff can be
+ * allocated to an accepted request.
+ */
+
+/** Matches accepted requests with available delivery staff. */
 class DeliveryScheduler {
-    constructor(system) { this.system = system; }
-    availableStaff(request) {
-        return this.system.staff.filter(staff => staff.active && staff.availability.available &&
-            !this.system.requests.some(job => job.id !== request.id && job.staffId === staff.id && ['assigned', 'picked_up'].includes(job.status)));
+  /** @param {!DataStore} store Repository of staff and requests. */
+  constructor(store) {
+    this.store = store;
+  }
+
+  /**
+   * Returns true when the staff member has an unfinished job.
+   * @param {!DeliveryStaff} staff Staff member to check.
+   * @return {boolean} True when busy.
+   */
+  isBusy(staff) {
+    return this.store.requests.some(
+      (job) => job.staffId === staff.id && BUSY_STATUSES.includes(job.status),
+    );
+  }
+
+  /**
+   * Lists staff who are employed, marked available and not on another job.
+   * @return {!Array<!DeliveryStaff>} Staff who can be assigned.
+   */
+  availableStaff() {
+    return this.store.staff.filter(
+      (staff) =>
+        staff.active &&
+        staff.availability.canTakeDelivery() &&
+        !this.isBusy(staff),
+    );
+  }
+
+  /**
+   * Assigns an available staff member to an accepted request.
+   * @param {!DeliveryRequest} request Request with an accepted quote.
+   * @param {string} staffId ID of the chosen staff member.
+   * @return {!DeliveryStaff} The assigned staff member.
+   * @throws {ValidationError} When the request or staff member is not ready.
+   */
+  assign(request, staffId) {
+    if (!staffId) {
+      throw new ValidationError('Select a delivery staff member.');
     }
-    assign(request, staffId) {
-        if (request.status !== 'accepted')
-            throw Error('Customer must accept the quote before staff can be assigned.');
-        const staff = this.availableStaff(request).find(s => s.id === staffId);
-        if (!staff)
-            throw Error('This staff member is not available. Select another available staff member.');
-        request.staffId = staff.id;
-        request.status = 'assigned';
+    const staff = this.availableStaff().find((item) => item.id === staffId);
+    if (!staff) {
+      throw new ValidationError(
+        'This staff member is not available. Select another available staff member.',
+      );
     }
+    request.assignStaff(staff);
+    return staff;
+  }
 }
