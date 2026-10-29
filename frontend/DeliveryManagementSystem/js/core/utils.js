@@ -1,0 +1,11 @@
+'use strict';
+const STATUS = ['requested', 'quoted', 'accepted', 'assigned', 'picked_up', 'delivered'];
+const STATUS_NAME = { requested: 'Requested', quoted: 'Quoted', accepted: 'Accepted', assigned: 'Assigned', picked_up: 'Picked up', delivered: 'Delivered' };
+const $ = (selector) => document.querySelector(selector);
+const esc = (value) => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const dateISO = (offset = 0) => { const d = new Date(); d.setDate(d.getDate() + offset); return d.toISOString().slice(0, 10); };
+const displayDate = (iso) => iso ? new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+const money = (n) => new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD', maximumFractionDigits: 2 }).format(Number(n) || 0);
+const shortId = (prefix) => `${prefix}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+const clone = obj => JSON.parse(JSON.stringify(obj));
+const initials = name => String(name).split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase();

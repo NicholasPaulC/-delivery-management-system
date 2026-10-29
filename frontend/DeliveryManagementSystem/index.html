@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+ <head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width, initial-scale=1" name="viewport"/>
+  <title>
+Delivery Management System
+  </title>
+  <link href="css/styles.css" rel="stylesheet"/>
+ </head>
+ <body>
+  <div class="app-shell">
+   <aside class="sidebar">
+    <div class="brand">
+     <div class="brand-mark">
+      ↗
+     </div>
+     <div>
+      <strong>
+       your order
+       <span>
+        .
+       </span>
+      </strong>
+      <small>
+       WE DELIVER
+      </small>
+     </div>
+    </div>
+    <div class="workspace-label">
+     WORKSPACE
+    </div>
+    <nav aria-label="Main navigation" id="mainNav">
+     <button class="nav-item active" data-page="overview">
+      <span class="nav-icon">
+       ▦
+      </span>
+      Overview
+     </button>
+     <button class="nav-item" data-page="requests">
+      <span class="nav-icon">
+       ▤
+      </span>
+      Delivery requests
+      <span class="nav-number" id="navRequestCount">
+       0
+      </span>
+     </button>
+     <button class="nav-item" data-page="staff">
+      <span class="nav-icon">
+       ♙
+      </span>
+      Delivery staff
+     </button>
+     <button class="nav-item" data-page="analytics">
+      <span class="nav-icon">
+       ▥
+      </span>
+      Analytics
+     </button>
+    </nav>
+    <div class="sidebar-bottom">
+     <div class="help-panel">
+      <div class="help-symbol">
+       ✦
+      </div>
+      <strong>
+       Made for the journey.
+      </strong>
+      <p>
+       Plan pickups, manage staff and deliver with confidence.
+      </p>
+     </div>
+     <div class="sidebar-footer">
+      <div class="avatar">
+       OS
+      </div>
+      <div>
+       <strong>
+        Office Staff
+       </strong>
+       <small>
+        Operations workspace
+       </small>
+      </div>
+      <span class="footer-dots">
+       •••
+      </span>
+     </div>
+    </div>
+   </aside>
+   <main class="main-content">
+    <header class="topbar">
+     <div class="breadcrumb">
+      Workspace
+      <span>
+       /
+      </span>
+      <strong id="crumbPage">
+       Overview
+      </strong>
+     </div>
+     <div class="top-actions">
+      <span class="live-indicator">
+       <i>
+       </i>
+       Local demo
+      </span>
+      <button class="small-outline" id="resetDemo" title="Reset example data">
+       Reset demo
+      </button>
+      <div class="avatar mini">
+       OS
+      </div>
+     </div>
+    </header>
+    <div class="page-content" id="pageContainer">
+    </div>
+   </main>
+  </div>
+  <div class="modal-overlay" hidden="" id="modalOverlay">
+   <div aria-labelledby="modalTitle" aria-modal="true" class="modal" role="dialog">
+    <div class="modal-header">
+     <div>
+      <div class="eyebrow" id="modalEyebrow">
+       DELIVERY
+      </div>
+      <h2 id="modalTitle">
+       Create delivery request
+      </h2>
+     </div>
+     <button aria-label="Close dialog" class="close-btn" id="modalClose" type="button">
+      ×
+     </button>
+    </div>
+    <div id="modalContent">
+    </div>
+   </div>
+  </div>
+  <div aria-live="polite" class="toast" id="toast" role="status">
+  </div>
+  <script src="js/core/utils.js">
+  </script>
+  <script src="js/core/storage.js">
+  </script>
+  <script src="js/models/people.js">
+  </script>
+  <script src="js/models/delivery.js">
+  </script>
+  <script src="js/services/scheduler.js">
+  </script>
+  <script src="js/core/system.js">
+  </script>
+  <script src="js/data/demo.js">
+  </script>
+  <script src="pages/overview.js">
+  </script>
+  <script src="pages/requests.js">
+  </script>
+  <script src="pages/staff.js">
+  </script>
+  <script src="pages/analytics.js">
+  </script>
+  <script src="js/ui/navigation.js">
+  </script>
+  <script src="js/views/overview.js">
+  </script>
+  <script src="js/views/requests.js">
+  </script>
+  <script src="js/ui/forms.js">
+  </script>
+  <script src="js/ui/actions.js">
+  </script>
+  <script src="js/main.js">
+  </script>
+ </body>
+</html>
+
