@@ -3,10 +3,72 @@
 /** @fileoverview Draws the Delivery staff page (one card per staff member). */
 
 /** Renders a card for every staff member, current staff first. */
-function renderStaff() {
-  const sorted = [...system.staff].sort((a, b) => Number(b.active) - Number(a.active));
-  $('#staffGrid').innerHTML = sorted.map(staffCard).join('') ||
-    '<div class="empty-state">No delivery staff yet. Add your first staff member.</div>';
+/** Renders staff members retrieved from the FastAPI backend. */
+async function renderStaff() {
+  const staffGrid = $('#staffGrid');
+
+  if (!staffGrid) return;
+
+  staffGrid.innerHTML =
+    '<div class="empty-state">Loading delivery staff...</div>';
+
+  try {
+    // Fetch staff records from PostgreSQL
+    const response = await apiService.getStaff();
+    const staff = response.staff || [];
+
+    // Display available staff first
+    const sorted = [...staff].sort(
+      (a, b) => Number(b.is_available) - Number(a.is_available)
+    );
+
+    staffGrid.innerHTML = sorted.map((s) => `
+      <div class="staff-card">
+        <div class="staff-card-top">
+          <div class="person-avatar">${esc(initials(s.name))}</div>
+          <div>
+            <strong>${esc(s.name)}</strong>
+            <small>${esc(s.role)} · ${esc(s.phone || 'No phone')}</small>
+          </div>
+        </div>
+
+        <div class="staff-detail-row">
+          <span>Status</span>
+          <span class="availability-pill ${s.is_available ? 'on' : 'off'}">
+            ${s.is_available ? 'Available' : 'Unavailable'}
+          </span>
+        </div>
+
+        <div class="staff-detail-row">
+          <span>Email</span>
+          <span>${esc(s.email)}</span>
+        </div>
+
+        <div class="staff-actions">
+          <button
+            class="secondary-btn"
+            data-action="toggle-availability"
+            data-id="${s.id}">
+            ${s.is_available ? 'Mark unavailable' : 'Mark available'}
+          </button>
+
+          <button
+            class="secondary-btn danger-btn"
+            data-action="remove-staff"
+            data-id="${s.id}">
+            Remove
+          </button>
+        </div>
+      </div>
+    `).join('') ||
+      '<div class="empty-state">No delivery staff yet. Add your first staff member.</div>';
+
+  } catch (error) {
+    console.error('Failed to load staff:', error);
+
+    staffGrid.innerHTML =
+      '<div class="empty-state">Failed to load staff from backend.</div>';
+  }
 }
 
 /**

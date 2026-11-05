@@ -54,4 +54,28 @@ $('#resetDemo').addEventListener('click', () => {
   }
 });
 
+async function render() {
+  await updateDeliveryCount();
+
+  renderOverview();
+  renderRequests();
+  renderStaff();
+  await renderAnalytics();
+}
+
+async function updateDeliveryCount() {
+  try {
+    const response = await apiService.getDeliveries();
+    const deliveries = response.deliveries || [];
+
+    const navCount = $('#navRequestsCount');
+
+    if (navCount) {
+      navCount.textContent = String(deliveries.length);
+    }
+  } catch (error) {
+    console.error('Failed to update delivery count:', error);
+  }
+}
+
 render();

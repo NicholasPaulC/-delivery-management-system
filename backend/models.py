@@ -3,6 +3,7 @@ from sqlalchemy.sql import func
 from .database import Base
 
 
+
 class Delivery(Base):
     __tablename__ = "deliveries"
 
@@ -10,10 +11,17 @@ class Delivery(Base):
     customer_name = Column(String(100), nullable=False)
     delivery_address = Column(Text, nullable=False)
     status = Column(String(30), nullable=False, default="pending")
+
     created_at = Column(
         DateTime(timezone=True),
         server_default=func.now()
     )
+
+    completed_at = Column(
+        DateTime(timezone=True),
+        nullable=True
+    )
+
 
 
 class Staff(Base):

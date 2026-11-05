@@ -130,15 +130,77 @@ function showNewRequestForm() {
 }
 
 /** @param {string} id Tracking ID of the request to edit. */
-function showEditRequestForm(id) {
-  const request = system.request(id);
-  openModal('EDIT REQUEST', `Edit ${request.id}`, `
-    <form id="activeForm" data-form="edit-request" data-id="${esc(id)}" novalidate>
-      <div class="modal-body">
-        <div class="form-grid">${requestDetailFields(request)}</div>
-      </div>
-    </form>`, formFooter('Save changes'));
+
+async function showEditRequestForm(id) {
+  try {
+    const response = await apiService.getDeliveries();
+    const deliveries = response.deliveries || [];
+
+    const request = deliveries.find(
+      (r) => String(r.id) === String(id)
+    );
+
+    if (!request) {
+      toast('Delivery request not found.');
+      return;
+    }
+
+    openModal('EDIT REQUEST', `Edit #${request.id}`, `
+      <form id="activeForm"
+            data-form="edit-request"
+            data-id="${esc(request.id)}"
+            novalidate>
+
+        <div class="modal-body">
+          <div class="form-grid">
+
+            <div class="field full">
+              <label for="editCustomerName">Customer name *</label>
+              <input
+                id="editCustomerName"
+                name="customer_name"
+                value="${esc(request.customer_name)}"
+                required>
+            </div>
+
+            <div class="field full">
+              <label for="editDeliveryAddress">Delivery address *</label>
+              <input
+                id="editDeliveryAddress"
+                name="delivery_address"
+                value="${esc(request.delivery_address)}"
+                required>
+            </div>
+
+            <div class="field full">
+              <label for="editStatus">Delivery status *</label>
+              <select id="editStatus" name="status">
+                <option value="pending"
+                  ${request.status === 'pending' ? 'selected' : ''}>
+                  Pending
+                </option>
+                <option value="in_transit"
+                  ${request.status === 'in_transit' ? 'selected' : ''}>
+                  In transit
+                </option>
+                <option value="delivered"
+                  ${request.status === 'delivered' ? 'selected' : ''}>
+                  Delivered
+                </option>
+              </select>
+            </div>
+
+          </div>
+        </div>
+      </form>
+    `, formFooter('Save changes'));
+
+  } catch (error) {
+    console.error('Failed to load delivery:', error);
+    toast('Unable to load delivery information.');
+  }
 }
+
 
 /** @param {string} id Tracking ID of the request to quote. */
 function showQuoteForm(id) {
@@ -176,33 +238,141 @@ function showQuoteForm(id) {
 }
 
 /** @param {string} id Tracking ID of the request to allocate. */
-function showAssignForm(id) {
-  const available = system.availableStaff();
-  const options = available.length ?
-    '<option value="">— Select a staff member —</option>' +
-      available
-        .map((s) => `<option value="${esc(s.id)}">${esc(s.name)} · ${esc(s.id)}</option>`)
-        .join('') :
-    '<option value="">No available delivery staff</option>';
-  const warning = available.length ? '' : `
-    <p class="form-error">
-      No staff are free. Mark a staff member as available on the Delivery
-      staff page, or finish another delivery first.
-    </p>`;
-  openModal('STAFF ALLOCATION', `Assign staff · ${id}`, `
-    <form id="activeForm" data-form="assign" data-id="${esc(id)}" novalidate>
-      <div class="modal-body">
-        <p class="note">
-          Only staff who are available and not already on a delivery are listed.
-        </p>
-        <div class="field">
-          <label for="staffId">Available delivery staff *</label>
-          <select id="staffId" name="staffId">${options}</select>
+
+async function showAssignForm(id) {
+  try {
+    // Retrieve staff from PostgreSQL
+    const response = await apiService.getStaff();
+    const staff = response.staff || [];
+
+    // Only show available delivery drivers
+    const available = staff.filter(
+      (s) => s.role === 'delivery' && s.is_available === true
+    );
+
+    const options = available.length
+      ? '<option value="">— Select a staff member —</option>' +
+        available.map((s) =>
+          `<option value="${esc(s.id)}">
+            ${esc(s.name)} · #${esc(s.id)}
+          </option>`
+        ).join('')
+      : '<option value="">No available delivery staff</option>';
+
+    const warning = available.length ? '' : `
+      <p class="form-error">
+        No delivery staff are currently available.
+        Please update staff availability first.
+      </p>`;
+
+    openModal('STAFF ALLOCATION', `Assign staff · #${id}`, `
+      <form id="activeForm" data-form="assign"
+            data-id="${esc(id)}" novalidate>
+        <div class="modal-body">
+          <p class="note">
+            Select an available delivery driver.
+          </p>
+          <div class="field">
+            <label for="staffId">Available delivery staff *</label>
+            <select id="staffId" name="staffId" required>
+              ${options}
+            </select>
+          </div>
+          ${warning}
         </div>
-        ${warning}
-      </div>
-    </form>`, formFooter('Assign delivery staff'));
+      </form>`,
+      formFooter('Assign delivery staff')
+    );
+
+  } catch (error) {
+    console.error('Failed to load available staff:', error);
+    toast('Unable to load delivery staff.');
+  }
 }
+
+
+async function showReassignStaff(assignmentId) {
+  try {
+    // Retrieve assignments and staff from PostgreSQL
+    const [assignmentRes, staffRes] = await Promise.all([
+      apiService.getAssignments(),
+      apiService.getStaff()
+    ]);
+
+    const assignments = assignmentRes.assignments || [];
+    const staff = staffRes.staff || [];
+
+    // Find the current assignment
+    const assignment = assignments.find(
+      (a) => String(a.id) === String(assignmentId)
+    );
+
+    if (!assignment) {
+      toast('Assignment not found.');
+      return;
+    }
+
+    // Find the currently assigned driver
+    const currentStaff = staff.find(
+      (s) => String(s.id) === String(assignment.staff_id)
+    );
+
+    // Only show available delivery drivers
+    const available = staff.filter(
+      (s) => s.role === 'delivery' && s.is_available === true
+    );
+
+    const options = available.length
+      ? '<option value="">— Select a staff member —</option>' +
+        available.map((s) => `
+          <option value="${esc(s.id)}">
+            ${esc(s.name)} · #${esc(s.id)}
+          </option>
+        `).join('')
+      : '<option value="">No available delivery staff</option>';
+
+    const warning = available.length ? '' : `
+      <p class="form-error">
+        No delivery staff are currently available.
+      </p>
+    `;
+
+    openModal(
+      'STAFF REALLOCATION',
+      `Reassign delivery · #${assignment.delivery_id}`,
+      `
+      <form
+        id="activeForm"
+        data-form="reassign"
+        data-id="${esc(assignmentId)}"
+        novalidate
+      >
+        <div class="modal-body">
+          <p class="note">
+            Current staff:
+            <strong>${esc(currentStaff?.name || 'Unknown')}</strong>
+          </p>
+
+          <div class="field">
+            <label for="staffId">New delivery staff *</label>
+            <select id="staffId" name="staffId" required>
+              ${options}
+            </select>
+          </div>
+
+          ${warning}
+        </div>
+      </form>
+      `,
+      formFooter('Reassign delivery staff')
+    );
+
+  } catch (error) {
+    console.error('Failed to load reassignment form:', error);
+    toast('Unable to load reassignment form.');
+  }
+}
+
 
 /** @param {string} id Tracking ID of the picked-up request. */
 function showPaymentForm(id) {
@@ -242,19 +412,39 @@ function showFailedForm(id) {
 }
 
 /** Opens the "Add delivery staff" form. */
+
 function showNewStaffForm() {
   openModal('TEAM', 'Add delivery staff', `
     <form id="activeForm" data-form="add-staff" novalidate>
       <div class="modal-body">
         <div class="form-grid">
+
           <div class="field">
             <label for="staffName">Full name *</label>
-            <input id="staffName" name="name" placeholder="e.g. Hannah Wilson">
+            <input id="staffName" name="name"
+              placeholder="e.g. Hannah Wilson" required>
           </div>
+
           <div class="field">
-            <label for="staffPhone">Phone number *</label>
-            <input id="staffPhone" name="phone" placeholder="e.g. 0411 100 555">
+            <label for="staffEmail">Email address *</label>
+            <input id="staffEmail" name="email" type="email"
+              placeholder="e.g. hannah@example.com" required>
           </div>
+
+          <div class="field">
+            <label for="staffPhone">Phone number</label>
+            <input id="staffPhone" name="phone"
+              placeholder="e.g. 0411 100 555">
+          </div>
+
+          <div class="field">
+            <label for="staffRole">Staff role *</label>
+            <select id="staffRole" name="role">
+              <option value="delivery">Delivery staff</option>
+              <option value="office">Office staff</option>
+            </select>
+          </div>
+
           <div class="field full">
             <label for="available">Available for deliveries now? *</label>
             <select id="available" name="available">
@@ -262,10 +452,12 @@ function showNewStaffForm() {
               <option value="no">No, unavailable</option>
             </select>
           </div>
+
         </div>
       </div>
     </form>`, formFooter('Add staff member'));
 }
+
 
 /**
  * Returns the action buttons for a request in its current status.
@@ -316,42 +508,230 @@ function detailField(label, value) {
 }
 
 /** @param {string} id Tracking ID of the request to show. */
-function showRequestDetail(id) {
-  const r = system.request(id);
-  const customer = system.customer(r.customerId);
-  const worker = system.worker(r.staffId);
-  const payment = r.payment ?
-    `${money(r.payment.amount)} · ${PAYMENT_METHODS[r.payment.method] || ''}` :
-    'Not received';
-  const failure = r.failureReason ? `
-    <div class="section-title">Failure reason</div>
-    <p class="note">${esc(r.failureReason)}</p>` : '';
-  const notes = r.notes ? `
-    <div class="section-title">Instructions</div>
-    <p class="note">${esc(r.notes)}</p>` : '';
-  openModal('DELIVERY RECORD', r.id, `
-    <div class="detail-status">
-      ${badge(r.status)}
-      <span class="note">Created ${displayDate(r.createdAt)}</span>
-    </div>
-    <div class="detail-section">
-      <div class="detail-grid">
-        ${detailField('Customer', esc(customer?.name))}
-        ${detailField('Contact', esc(customer?.phone))}
-        ${detailField('Pickup location', esc(r.pickupAddress))}
-        ${detailField('Destination', esc(r.deliveryAddress))}
-        ${detailField('Parcel', `${esc(r.parcel.count)} × ${esc(r.parcel.description)}`)}
-        ${detailField('Assigned staff', esc(worker?.name || 'Not assigned'))}
+
+
+async function showRequestDetail(id) {
+  try {
+    // Retrieve deliveries, assignments and staff from PostgreSQL
+    const [deliveryRes, assignmentRes, staffRes, paymentRes] =
+  await Promise.all([
+    apiService.getDeliveries(),
+    apiService.getAssignments(),
+    apiService.getStaff(),
+    apiService.getPayments()
+  ]);
+
+    const deliveries = deliveryRes.deliveries || [];
+    const assignments = assignmentRes.assignments || [];
+    const staff = staffRes.staff || [];
+    const payments = paymentRes.payments || [];
+
+    // Find selected delivery
+    const r = deliveries.find(
+      (delivery) => String(delivery.id) === String(id)
+    );
+
+    if (!r) {
+      toast('Delivery request not found.');
+      return;
+    }
+
+    // Find the payment associated with this delivery
+    const payment = payments.find(
+      (p) => String(p.delivery_id) === String(r.id)
+    );
+
+    if (!r) {
+      toast('Delivery request not found.');
+      return;
+    }
+
+    // Find assigned staff
+    const assignment = assignments.find(
+      (a) => String(a.delivery_id) === String(r.id)
+    );
+
+    const worker = assignment
+      ? staff.find((s) => String(s.id) === String(assignment.staff_id))
+      : null;
+
+    // Check whether the delivery can be assigned
+    const canAssign =
+      !assignment &&
+      !['delivered', 'failed', 'cancelled'].includes(
+        r.status.toLowerCase()
+      );
+
+    // Show Assign staff button when eligible
+    const assignButton = canAssign ? `
+      <button
+        class="primary-btn"
+        data-action="assign"
+        data-id="${esc(r.id)}">
+        Assign staff
+      </button>
+    ` : '';
+      
+    const canReassign =
+      !!assignment &&
+      !['delivered', 'failed', 'cancelled'].includes(
+        String(r.status).toLowerCase()
+      );
+
+    const reassignButton = canReassign ? `
+      <button
+        class="primary-btn"
+        data-action="reassign-staff"
+        data-id="${esc(assignment.id)}">
+        Reassign staff
+      </button>
+    ` : '';
+
+    const deliveryStatus = String(r.status).toLowerCase();
+
+    const canUpdateStatus =
+      assignment &&
+      !['delivered', 'failed', 'cancelled'].includes(deliveryStatus);
+
+    const nextStatuses = {
+      pending: ['in_transit'],
+      in_transit: ['delivered', 'failed']
+    };
+
+    const allowedStatuses = nextStatuses[deliveryStatus] || [];
+
+    const statusOptions = allowedStatuses.map((status) => {
+      const label = {
+        in_transit: 'In Transit',
+        delivered: 'Delivered',
+        failed: 'Failed'
+      }[status];
+
+      return `<option value="${status}">${label}</option>`;
+    }).join('');
+
+    const statusControls = canUpdateStatus && allowedStatuses.length ? `
+      <div class="detail-section">
+        <div class="field">
+          <label for="deliveryStatusSelect">Update delivery status</label>
+          <select id="deliveryStatusSelect">
+            ${statusOptions}
+          </select>
+        </div>
+        <button
+          class="primary-btn"
+          data-action="update-delivery-status"
+          data-id="${esc(r.id)}">
+          Update status
+        </button>
       </div>
-      ${notes}
-      <div class="section-title">Quote &amp; payment</div>
-      <div class="detail-grid">
-        ${detailField('Quoted amount', r.quote ? money(r.quote.amount) : 'Not quoted')}
-        ${detailField('Payment', esc(payment))}
-        ${detailField('Estimated pickup', displayDate(r.quote?.pickupEstimate))}
-        ${detailField('Estimated delivery', displayDate(r.quote?.deliveryEstimate))}
+    ` : '';
+
+   
+    const paymentSection = `
+      <div class="detail-section">
+        <h3>Payment Details</h3>
+
+        ${payment ? `
+          <div class="detail-grid">
+            ${detailField('Payment status', esc(payment.status))}
+            ${detailField('Amount', money(payment.amount))}
+            ${detailField('Payment method', esc(payment.payment_method))}
+          </div>
+
+          ${payment.status === 'pending' ? `
+            <button
+              class="primary-btn"
+              data-action="confirm-payment"
+              data-id="${esc(payment.id)}"
+              data-delivery-id="${esc(r.id)}">
+              Confirm Payment Collected
+            </button>
+          ` : ''}
+
+        ` : deliveryStatus === 'delivered' ? `
+          <div class="field">
+            <label for="paymentAmount">Payment amount ($)</label>
+            <input
+              type="number"
+              id="paymentAmount"
+              min="0.01"
+              step="0.01"
+              placeholder="Enter payment amount"
+            >
+          </div>
+
+          <div class="field">
+            <label for="paymentMethod">Payment method</label>
+            <select id="paymentMethod">
+              <option value="cash">Cash</option>
+              <option value="card">Card</option>
+            </select>
+          </div>
+
+          <button
+            class="primary-btn"
+            data-action="record-payment"
+            data-id="${esc(r.id)}">
+            Record Payment
+          </button>
+
+        ` : `
+          <p class="note">
+            Payment can be recorded after delivery is completed.
+          </p>
+        `}
       </div>
-      ${failure}
-    </div>
-    <div class="detail-actions">${requestControls(r)}</div>`);
+    `;
+
+    openModal('DELIVERY RECORD', `#${r.id}`, `
+      <div class="detail-status">
+        ${badge(r.status)}
+        <span class="note">
+          Created ${r.created_at ? displayDate(r.created_at) : 'Unknown'}
+        </span>
+      </div>
+
+      <div class="detail-section">
+        <div class="detail-grid">
+          ${detailField('Customer', esc(r.customer_name))}
+          ${detailField('Destination', esc(r.delivery_address))}
+          ${detailField('Status', esc(r.status))}
+          ${detailField(
+            'Assigned staff',
+            esc(worker?.name || 'Not assigned')
+          )}
+        </div>
+      </div>
+
+      ${statusControls}
+      ${paymentSection}
+      
+      <div class="detail-actions">
+        ${assignButton}
+        ${reassignButton}
+
+        <button
+          class="primary-btn"
+          data-action="edit-request"
+          data-id="${esc(r.id)}">
+          Edit delivery
+        </button>
+
+        <button
+          class="secondary-btn danger-btn"
+          data-action="delete-request"
+          data-id="${esc(r.id)}">
+          Delete delivery
+        </button>
+      </div>
+
+    `);
+
+  } catch (error) {
+    console.error('Failed to load delivery details:', error);
+    toast('Unable to load delivery details.');
+  }
 }
+
+

@@ -72,13 +72,3 @@ function showPage(page) {
   render();
 }
 
-/** Redraws every page from the current system data. */
-function render() {
-  $('#navRequestCount').textContent = String(
-    system.requests.filter((r) => !r.isClosed()).length,
-  );
-  renderOverview();
-  renderRequests();
-  renderStaff();
-  renderAnalytics();
-}

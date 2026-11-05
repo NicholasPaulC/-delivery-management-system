@@ -1,38 +1,131 @@
+
 'use strict';
 
 /** @fileoverview Draws the Delivery requests table with search and filter. */
 
-/** Renders the requests that match the search box and status filter. */
-function renderRequests() {
-  const search = ($('#requestSearch').value || '').trim().toLowerCase();
-  const status = $('#requestStatusFilter').value;
-  const matched = system.requests.filter((r) => {
-    const customer = system.customer(r.customerId);
-    const text = [r.id, customer?.name, r.pickupAddress, r.deliveryAddress];
-    return (status === 'all' || r.status === status) &&
-      text.some((value) => (value || '').toLowerCase().includes(search));
-  });
-  $('#requestsBody').innerHTML = matched
-    .map((r) => {
-      const customer = system.customer(r.customerId);
-      return `
+/** Renders delivery requests retrieved from the FastAPI backend. */
+async function renderRequests() {
+  const tbody = $('#requestsBody');
+
+  if (!tbody) return;
+
+  tbody.innerHTML = `
+    <tr>
+      <td colspan="6" class="empty-state">
+        Loading delivery requests...
+      </td>
+    </tr>`;
+
+  try {
+    // Fetch deliveries, assignments and staff from PostgreSQL
+    const [deliveryRes, assignmentRes, staffRes] = await Promise.all([
+      apiService.getDeliveries(),
+      apiService.getAssignments(),
+      apiService.getStaff()
+    ]);
+
+    const deliveries = deliveryRes.deliveries || [];
+    const assignments = assignmentRes.assignments || [];
+    const staff = staffRes.staff || [];
+
+    // Update sidebar count using real backend deliveries
+    const navCount = $('#navRequestCount');
+
+    if (navCount) {
+      navCount.textContent = String(deliveries.length);
+    }
+
+    // Get search and status filter values
+    const search = ($('#requestSearch')?.value || '')
+      .trim()
+      .toLowerCase();
+
+    const status = $('#requestStatusFilter')?.value || 'all';
+
+    // Filter deliveries by customer, ID, address, or status
+    const matched = deliveries.filter((r) => {
+      const text = [
+        r.id,
+        r.customer_name,
+        r.delivery_address
+      ];
+
+      return (
+        (status === 'all' || r.status === status) &&
+        text.some((value) =>
+          String(value ?? '').toLowerCase().includes(search)
+        )
+      );
+    });
+
+    // Display deliveries in the table
+    tbody.innerHTML = matched
+      .map((r) => {
+
+        // Find assignment for this delivery
+        const assignment = assignments.find(
+          (a) => a.delivery_id === r.id
+        );
+
+        // Find the assigned staff member
+        const staffMember = assignment
+          ? staff.find((s) => s.id === assignment.staff_id)
+          : null;
+
+        const staffName = staffMember
+          ? staffMember.name
+          : 'Not assigned';
+
+        return `
+          <tr>
+            <td>
+              <strong>#${esc(r.id)}</strong>
+              <small>
+                ${r.created_at ? displayDate(r.created_at) : ''}
+              </small>
+            </td>
+
+            <td>
+              <strong>${esc(r.customer_name)}</strong>
+            </td>
+
+            <td>
+              <strong>${esc(r.delivery_address)}</strong>
+            </td>
+
+            <td>
+              ${badge(r.status)}
+            </td>
+
+            <td>
+              ${esc(staffName)}
+            </td>
+
+            <td>
+              <button
+                class="table-action"
+                data-action="view-request"
+                data-id="${esc(r.id)}">
+                View details
+              </button>
+            </td>
+          </tr>`;
+      })
+      .join('') || `
         <tr>
-          <td><strong>${esc(r.id)}</strong><small>${displayDate(r.createdAt)}</small></td>
-          <td><strong>${esc(customer?.name)}</strong><small>${esc(customer?.phone)}</small></td>
-          <td>
-            <strong>${esc(r.pickupAddress)}</strong>
-            <small>To ${esc(r.deliveryAddress)}</small>
-          </td>
-          <td>${badge(r.status)}</td>
-          <td>${esc(system.worker(r.staffId)?.name || 'Not assigned')}</td>
-          <td>
-            <button class="table-action" data-action="view-request"
-                data-id="${esc(r.id)}">View details</button>
+          <td colspan="6" class="empty-state">
+            No matching deliveries found.
           </td>
         </tr>`;
-    })
-    .join('') || `
-      <tr><td colspan="6" class="empty-state">
-        No matching requests. Try a different search or create a new request.
-      </td></tr>`;
+
+  } catch (error) {
+    console.error('Failed to load deliveries:', error);
+
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="6" class="empty-state">
+          Failed to load deliveries from backend.
+        </td>
+      </tr>`;
+  }
 }
